@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ozcozmo"
+version = "0.1.0"
+description = "ozrvv's compatibility wrapper and CLI for the Anki Cozmo Python SDK."
+readme = "README.md"
+requires-python = ">=3.8"
+authors = [{ name = "ozrvv" }]
+
+[project.scripts]
+ozcozmo = "ozcozmo.cli:main"
+
+[tool.setuptools]
+packages = ["ozcozmo"]

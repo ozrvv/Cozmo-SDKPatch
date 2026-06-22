@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VENV="${ROOT}/.ozcozmo-venv"
+
+choose_python() {
+  if command -v python3.8 >/dev/null 2>&1; then
+    command -v python3.8
+    return
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    command -v python3
+    return
+  fi
+  echo "python3 is required. Install Python 3.8+ and run this again." >&2
+  exit 1
+}
+
+PYTHON_BIN="$(choose_python)"
+WITH_DIRECT=0
+
+for arg in "$@"; do
+  if [[ "${arg}" == "--with-direct" || "${arg}" == "direct" ]]; then
+    WITH_DIRECT=1
+    break
+  fi
+done
+
+FILTERED_ARGS=()
+for arg in "$@"; do
+  if [[ "${arg}" != "--with-direct" ]]; then
+    FILTERED_ARGS+=("${arg}")
+  fi
+done
+
+if [[ ! -d "${VENV}" ]]; then
+  echo "Creating local Python environment..."
+  "${PYTHON_BIN}" -m venv "${VENV}"
+fi
+
+source "${VENV}/bin/activate"
+
+if [[ ! -f "${VENV}/.ozcozmo-ready" || ! -x "${VENV}/bin/ozcozmo" ]]; then
+  python -m pip install -e "${ROOT}/vendor/cozmo-python-sdk"
+  python -m pip install -e "${ROOT}"
+  touch "${VENV}/.ozcozmo-ready"
+fi
+
+if [[ "${WITH_DIRECT}" == "1" && ! -f "${VENV}/.ozcozmo-direct-ready" ]]; then
+  python -m pip install -r "${ROOT}/sdk-patches/direct-connection/requirements.txt"
+  touch "${VENV}/.ozcozmo-direct-ready"
+fi
+
+mkdir -p "${HOME}/.local/bin"
+if [[ -w "${HOME}/.local/bin" ]]; then
+  ln -sf "${ROOT}/OzCozmoSDKPatch" "${HOME}/.local/bin/OzCozmoSDKPatch"
+fi
+
+case ":${PATH}:" in
+  *":${HOME}/.local/bin:"*) ;;
+  *)
+    echo
+    echo "Tip: add this to your shell profile so OzCozmoSDKPatch works anywhere:"
+    echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
+    ;;
+esac
+
+if [[ "${#FILTERED_ARGS[@]}" -eq 0 ]]; then
+  ozcozmo doctor
+  echo
+  echo "Ready. Use: ozcozmo say \"hello\", ozcozmo direct doctor, or ozcozmo run examples/say.py"
+else
+  ozcozmo "${FILTERED_ARGS[@]}"
+fi
